@@ -14,6 +14,7 @@ import { WebRTCConnection } from '../core/webrtc/WebRTCConnection'
 import { FileSender } from '../core/transfer/FileSender'
 import { FileReceiver } from '../core/transfer/FileReceiver'
 import { detectPeerInfo, generateRoomId } from '../utils/device'
+import type { SendFileEntry } from '../utils/folder'
 
 interface AirStreamContextType {
   connectionState: ConnectionState
@@ -28,7 +29,7 @@ interface AirStreamContextType {
   createRoom: () => Promise<string>
   joinRoom: (id: string) => Promise<void>
   disconnect: () => void
-  sendFiles: (files: FileList | File[]) => Promise<void>
+  sendFiles: (files: FileList | File[] | SendFileEntry[]) => Promise<void>
   pauseTransfer: (id: string) => void
   resumeTransfer: (id: string) => void
   cancelTransfer: (id: string) => void
@@ -186,30 +187,53 @@ export const AirStreamProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setNetworkStats({ rttMs: 0, bytesReceived: 0, bytesSent: 0, connectionType: 'unknown' })
   }, [])
 
-  // Send Files
+  // Send Files (supports flat files, FileList, and nested folder SendFileEntry[])
   const sendFiles = useCallback(
-    async (files: FileList | File[]): Promise<void> => {
+    async (files: FileList | File[] | SendFileEntry[]): Promise<void> => {
       if (!connectionRef.current || connectionState !== 'connected') {
         throw new Error('Not connected to a peer')
       }
 
-      const fileList = Array.from(files)
-      for (const file of fileList) {
-        const sender = new FileSender(file, connectionRef.current, updateTransfer)
+      const rawList = Array.from(files as ArrayLike<File | SendFileEntry>)
+      if (rawList.length === 0) return
+
+      const entries: SendFileEntry[] = rawList.map((item) => {
+        if (item instanceof File) {
+          return {
+            file: item,
+            relativePath: (item as any).webkitRelativePath || undefined,
+          }
+        }
+        return item
+      })
+
+      let completedInBatch = 0
+      const totalInBatch = entries.length
+
+      for (const entry of entries) {
+        const sender = new FileSender(
+          entry.file,
+          connectionRef.current,
+          updateTransfer,
+          entry.relativePath
+        )
         sendersRef.current.set(sender.item.id, sender)
         updateTransfer(sender.item)
         // Send file asynchronously in background
         sender.start().then(() => {
-          playChime()
-          try {
-            confetti({
-              particleCount: 40,
-              spread: 50,
-              origin: { y: 0.8 },
-              colors: ['#06b6d4', '#10b981'],
-            })
-          } catch {
-            // ignore
+          completedInBatch++
+          if (completedInBatch === totalInBatch) {
+            playChime()
+            try {
+              confetti({
+                particleCount: 40,
+                spread: 50,
+                origin: { y: 0.8 },
+                colors: ['#06b6d4', '#10b981'],
+              })
+            } catch {
+              // ignore
+            }
           }
         })
       }

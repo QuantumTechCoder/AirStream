@@ -5,11 +5,14 @@ import {
   UploadCloud,
   FileCheck2,
   FolderUp,
+  FolderOpen,
+  FileUp,
   Infinity as InfinityIcon,
   Zap,
   Lock,
 } from 'lucide-react'
 import { useAirStream } from '../../context/AirStreamContext'
+import { extractDroppedEntries } from '../../utils/folder'
 
 interface FileDropZoneProps {
   onOpenRoomModal: () => void
@@ -19,6 +22,7 @@ export const FileDropZone: React.FC<FileDropZoneProps> = ({ onOpenRoomModal }) =
   const { connectionState, sendFiles, remotePeer } = useAirStream()
   const [isDragOver, setIsDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
   const isConnected = connectionState === 'connected'
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -43,8 +47,9 @@ export const FileDropZone: React.FC<FileDropZoneProps> = ({ onOpenRoomModal }) =
       return
     }
 
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      await sendFiles(e.dataTransfer.files)
+    const entries = await extractDroppedEntries(e.dataTransfer)
+    if (entries.length > 0) {
+      await sendFiles(entries)
     }
   }
 
@@ -68,6 +73,15 @@ export const FileDropZone: React.FC<FileDropZoneProps> = ({ onOpenRoomModal }) =
         multiple
         className="hidden"
         onChange={handleFileSelect}
+      />
+
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleFileSelect}
+        {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
       />
 
       <div
@@ -119,16 +133,40 @@ export const FileDropZone: React.FC<FileDropZoneProps> = ({ onOpenRoomModal }) =
           {isConnected ? (
             <>
               <h3 className="text-xl font-bold text-slate-100 group-hover:text-cyan-300 transition-colors">
-                Drop files here or click to send
+                Drop files or folders here
               </h3>
               <p className="text-xs text-slate-400">
                 Streaming directly to <span className="font-semibold text-cyan-400">{remotePeer?.name}</span> at local network speeds
               </p>
+              <div className="pt-3 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    fileInputRef.current?.click()
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-xs font-semibold transition-all active:scale-95"
+                >
+                  <FileUp className="w-4 h-4" />
+                  <span>Select Files</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    folderInputRef.current?.click()
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition-all active:scale-95"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  <span>Select Folder</span>
+                </button>
+              </div>
             </>
           ) : (
             <>
               <h3 className="text-xl font-bold text-slate-200">
-                Ready to Stream Any File
+                Ready to Stream Any File or Folder
               </h3>
               <p className="text-xs text-slate-400">
                 Click here or tap <span className="text-cyan-400 font-semibold">Pair Devices</span> to link your phone, tablet, or another laptop.

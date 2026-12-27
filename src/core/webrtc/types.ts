@@ -35,6 +35,8 @@ export interface FileMetadata {
   totalChunks: number
   chunkSize: number
   checksum?: string
+  relativePath?: string
+  folderName?: string
   senderId: string
   senderName: string
 }
@@ -58,6 +60,8 @@ export interface TransferItem {
   etaSeconds: number
   status: TransferStatus
   isSender: boolean
+  relativePath?: string
+  folderName?: string
   storageMode?: 'fsa' | 'opfs' | 'ram'
   savedDirectlyToDisk?: boolean
   error?: string

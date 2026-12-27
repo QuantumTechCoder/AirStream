@@ -2,6 +2,7 @@
 
 import type { TransferItem, FileMetadata } from '../webrtc/types'
 import type { WebRTCConnection } from '../webrtc/WebRTCConnection'
+import { getFolderName } from '../../utils/folder'
 
 const CHUNK_SIZE = 64 * 1024 // 64 KB optimal chunk size for WebRTC DataChannel
 
@@ -23,7 +24,8 @@ export class FileSender {
   constructor(
     file: File,
     connection: WebRTCConnection,
-    onProgress: (item: TransferItem) => void
+    onProgress: (item: TransferItem) => void,
+    relativePath?: string
   ) {
     this.file = file
     this.connection = connection
@@ -31,6 +33,9 @@ export class FileSender {
     this.totalChunks = Math.ceil(file.size / CHUNK_SIZE)
 
     const fileId = `file_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+    const resolvedRelativePath =
+      relativePath || (file as any).webkitRelativePath || undefined
+    const folderName = getFolderName(resolvedRelativePath)
 
     this.item = {
       id: fileId,
@@ -43,6 +48,8 @@ export class FileSender {
       etaSeconds: 0,
       status: 'queued',
       isSender: true,
+      relativePath: resolvedRelativePath,
+      folderName,
       startedAt: Date.now(),
     }
   }
@@ -61,6 +68,8 @@ export class FileSender {
       type: this.item.type,
       totalChunks: this.totalChunks,
       chunkSize: CHUNK_SIZE,
+      relativePath: this.item.relativePath,
+      folderName: this.item.folderName,
       senderId: this.connection.localPeer.id,
       senderName: this.connection.localPeer.name,
     }
@@ -117,6 +126,8 @@ export class FileSender {
       this.connection.sendFileControl({ fileId: this.item.id, action: 'cancel' })
     } else {
       this.item.status = 'completed'
+      this.item.progress = 100
+      this.item.bytesTransferred = this.file.size
       this.item.completedAt = Date.now()
       this.item.speedMBps = 0
       this.item.etaSeconds = 0

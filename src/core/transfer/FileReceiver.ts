@@ -36,6 +36,8 @@ export class FileReceiver {
       etaSeconds: 0,
       status: 'transferring',
       isSender: false,
+      relativePath: meta.relativePath,
+      folderName: meta.folderName,
       storageMode: meta.size >= 50 * 1024 * 1024 ? 'opfs' : 'ram',
       startedAt: Date.now(),
     }
@@ -99,7 +101,10 @@ export class FileReceiver {
 
     active.receivedBytes += payloadBytes.byteLength
     active.item.bytesTransferred = active.receivedBytes
-    active.item.progress = Math.min(100, Math.round((active.receivedBytes / active.meta.size) * 100))
+    active.item.progress =
+      active.meta.size === 0
+        ? 100
+        : Math.min(100, Math.round((active.receivedBytes / active.meta.size) * 100))
 
     this.updateMetrics(active)
 

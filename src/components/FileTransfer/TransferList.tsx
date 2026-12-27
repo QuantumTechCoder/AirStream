@@ -1,6 +1,6 @@
 // Transfer Queue List with Real-Time Speed, ETA, and Controls
 
-import React from 'react'
+import React, { useState } from 'react'
 import {
   FileText,
   FileArchive,
@@ -9,6 +9,8 @@ import {
   FileImage,
   FileCode,
   File as FileGeneric,
+  Folder,
+  FolderDown,
   ArrowUpRight,
   ArrowDownLeft,
   Pause,
@@ -22,6 +24,11 @@ import {
 } from 'lucide-react'
 import { useAirStream } from '../../context/AirStreamContext'
 import { formatBytes, formatDuration, formatSpeed } from '../../utils/device'
+import {
+  getParentPath,
+  isDirectoryPickerSupported,
+  saveFolderToDirectory,
+} from '../../utils/folder'
 import type { TransferItem } from '../../core/webrtc/types'
 
 interface TransferListProps {
@@ -36,8 +43,34 @@ export const TransferList: React.FC<TransferListProps> = ({ onOpenTip }) => {
     cancelTransfer,
     clearTransfers,
   } = useAirStream()
+  const [savingFolder, setSavingFolder] = useState<string | null>(null)
+  const [savedFolders, setSavedFolders] = useState<Record<string, number>>({})
 
   if (transfers.length === 0) return null
+
+  // Group received folder items so users can save an entire directory tree in one click
+  const folderGroups = new Map<string, TransferItem[]>()
+  for (const item of transfers) {
+    if (!item.folderName) continue
+    const key = `${item.isSender ? 'out' : 'in'}:${item.folderName}`
+    const list = folderGroups.get(key) || []
+    list.push(item)
+    folderGroups.set(key, list)
+  }
+
+  const handleSaveFolder = async (folderKey: string, folderName: string, items: TransferItem[]) => {
+    try {
+      setSavingFolder(folderKey)
+      const count = await saveFolderToDirectory(items, folderName)
+      setSavedFolders((prev) => ({ ...prev, [folderKey]: count }))
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to save folder to disk:', err)
+      }
+    } finally {
+      setSavingFolder(null)
+    }
+  }
 
   const getFileIcon = (name: string, type: string) => {
     const ext = name.split('.').pop()?.toLowerCase() || ''
@@ -87,6 +120,66 @@ export const TransferList: React.FC<TransferListProps> = ({ onOpenTip }) => {
           </button>
         )}
       </div>
+
+      {folderGroups.size > 0 && (
+        <div className="space-y-2">
+          {Array.from(folderGroups.entries()).map(([key, items]) => {
+            const folderName = items[0].folderName || 'Folder'
+            const isIncoming = !items[0].isSender
+            const totalSize = items.reduce((sum, i) => sum + i.size, 0)
+            const completedItems = items.filter((i) => i.status === 'completed')
+            const allCompleted = completedItems.length === items.length
+            const canSaveFolder =
+              isIncoming &&
+              allCompleted &&
+              isDirectoryPickerSupported() &&
+              completedItems.some((i) => !!i.downloadUrl)
+
+            return (
+              <div
+                key={key}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-indigo-950/30 border border-indigo-500/30"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center shrink-0">
+                    <Folder className="w-4 h-4 text-indigo-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-indigo-100 truncate">
+                        {folderName}/
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-[10px] font-medium text-indigo-300">
+                        {isIncoming ? 'Incoming' : 'Outgoing'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 font-mono">
+                      {completedItems.length}/{items.length} files • {formatBytes(totalSize)}
+                    </p>
+                  </div>
+                </div>
+
+                {canSaveFolder && (
+                  <button
+                    onClick={() => handleSaveFolder(key, folderName, completedItems)}
+                    disabled={savingFolder === key}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 text-white text-xs font-bold shadow-md shadow-indigo-500/20 transition-all active:scale-95"
+                  >
+                    <FolderDown className="w-4 h-4" />
+                    <span>
+                      {savingFolder === key
+                        ? 'Saving...'
+                        : savedFolders[key]
+                        ? `Saved (${savedFolders[key]})`
+                        : 'Save Folder'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       <div className="space-y-3">
         {transfers.map((item) => (
@@ -174,6 +267,19 @@ const TransferCard: React.FC<TransferCardProps> = ({
               <span>
                 {formatBytes(item.bytesTransferred)} / {formatBytes(item.size)}
               </span>
+
+              {item.relativePath && getParentPath(item.relativePath) && (
+                <>
+                  <span className="text-slate-600">•</span>
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-500/30 text-[10px] font-sans font-medium max-w-[180px] truncate"
+                    title={item.relativePath}
+                  >
+                    <Folder className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{getParentPath(item.relativePath)}/</span>
+                  </span>
+                </>
+              )}
 
               {item.storageMode && item.storageMode !== 'ram' && (
                 <>
