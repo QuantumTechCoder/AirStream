@@ -9,7 +9,6 @@ import {
   Layers,
   Shield,
   Zap,
-  Heart,
 } from 'lucide-react'
 import { Header } from './components/Header'
 import { RoomModal } from './components/RoomModal'
@@ -20,7 +19,6 @@ import { CodeEditorPanel } from './components/Workspace/CodeEditorPanel'
 import { InstallBanner } from './components/PWA/InstallBanner'
 import { WhiteLabelBanner } from './components/Monetization/WhiteLabelBanner'
 import { TurnPassModal } from './components/Monetization/TurnPassModal'
-import { TipModal } from './components/Monetization/TipModal'
 import { useAirStream } from './context/AirStreamContext'
 import { formatBytes } from './utils/device'
 
@@ -34,7 +32,6 @@ export const AppContent: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'files' | 'clipboard' | 'workspace'>('files')
   const [isRoomModalOpen, setIsRoomModalOpen] = useState(false)
-  const [isTipModalOpen, setIsTipModalOpen] = useState(false)
   const [isTurnPassModalOpen, setIsTurnPassModalOpen] = useState(false)
 
   const activeTransfersCount = transfers.filter(
@@ -47,7 +44,6 @@ export const AppContent: React.FC = () => {
       <Header
         onOpenRoomModal={() => setIsRoomModalOpen(true)}
         onOpenTurnPass={() => setIsTurnPassModalOpen(true)}
-        onOpenTip={() => setIsTipModalOpen(true)}
       />
 
       {/* Main Container */}
@@ -159,7 +155,7 @@ export const AppContent: React.FC = () => {
           {activeTab === 'files' && (
             <div className="space-y-6">
               <FileDropZone onOpenRoomModal={() => setIsRoomModalOpen(true)} />
-              <TransferList onOpenTip={() => setIsTipModalOpen(true)} />
+              <TransferList />
             </div>
           )}
 
@@ -220,13 +216,6 @@ export const AppContent: React.FC = () => {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
-              onClick={() => setIsTipModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/10 hover:bg-pink-500/20 text-pink-300 border border-pink-500/20 text-[11px] font-semibold transition-all"
-            >
-              <Heart className="w-3 h-3 fill-pink-400 text-pink-400" />
-              <span>Fuel the Dev (Tip USDC)</span>
-            </button>
-            <button
               onClick={() => setIsTurnPassModalOpen(true)}
               className="text-cyan-400 hover:underline text-[11px] font-medium"
             >
@@ -242,7 +231,6 @@ export const AppContent: React.FC = () => {
 
       {/* Modals */}
       <RoomModal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} />
-      <TipModal isOpen={isTipModalOpen} onClose={() => setIsTipModalOpen(false)} />
       <TurnPassModal
         isOpen={isTurnPassModalOpen}
         onClose={() => setIsTurnPassModalOpen(false)}

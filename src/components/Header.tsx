@@ -15,7 +15,6 @@ import {
   Activity,
   Share2,
   Shield,
-  Heart,
 } from 'lucide-react'
 import { useAirStream } from '../context/AirStreamContext'
 import { getSavedProLicense } from '../utils/paymentVerifier'
@@ -23,10 +22,9 @@ import { getSavedProLicense } from '../utils/paymentVerifier'
 interface HeaderProps {
   onOpenRoomModal: () => void
   onOpenTurnPass?: () => void
-  onOpenTip?: () => void
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenRoomModal, onOpenTurnPass, onOpenTip }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenRoomModal, onOpenTurnPass }) => {
   const {
     connectionState,
     roomId,
@@ -156,18 +154,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenRoomModal, onOpenTurnPass,
             >
               <Shield className={`w-3.5 h-3.5 ${isPro ? 'text-emerald-400' : 'text-cyan-400'}`} />
               <span className="hidden sm:inline">{isPro ? 'Pro Active' : 'Pro Relay'}</span>
-            </button>
-          )}
-
-          {/* Tip Button */}
-          {onOpenTip && (
-            <button
-              onClick={onOpenTip}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-pink-300 border border-pink-500/20 text-xs font-semibold transition-all"
-              title="Tip with Base / Polygon USDC"
-            >
-              <Heart className="w-3.5 h-3.5 fill-pink-400 text-pink-400" />
-              <span className="hidden md:inline">Tip</span>
             </button>
           )}
 
